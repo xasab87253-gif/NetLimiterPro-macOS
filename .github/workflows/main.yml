@@ -1,0 +1,81 @@
+name: Build NetLimiter Pro (macOS & Windows)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-macos:
+    name: Build macOS DMG
+    runs-on: macos-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install customtkinter Pillow psutil pystray pyinstaller
+
+      - name: Build .app with PyInstaller
+        run: |
+          pyinstaller --noconfirm --windowed --name "NetLimiterPro" \
+            --collect-all customtkinter \
+            net_controller_per_app.py
+
+      - name: Create DMG & ZIP installer
+        run: |
+          mkdir -p dmg_stage
+          cp -R "dist/NetLimiterPro.app" dmg_stage/
+          cp -f net_rules.json dmg_stage/ 2>/dev/null || true
+          ln -s /Applications dmg_stage/Applications
+          hdiutil create -volname "NetLimiter Pro" -srcfolder dmg_stage -ov -format UDZO "NetLimiterPro_v1.0_macOS.dmg"
+          zip -r "NetLimiterPro-macOS-DMG.zip" "NetLimiterPro_v1.0_macOS.dmg"
+
+      - name: Upload macOS ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: NetLimiterPro-macOS-DMG
+          path: NetLimiterPro-macOS-DMG.zip
+
+  build-windows:
+    name: Build Windows EXE
+    runs-on: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install customtkinter Pillow psutil pystray pydivert pyinstaller
+
+      - name: Build EXE with PyInstaller
+        run: |
+          pyinstaller --noconfirm --onefile --windowed --uac-admin --name "NetLimiterPro_v1.0_Windows" `
+            --collect-all customtkinter `
+            --collect-all pydivert `
+            net_controller_per_app.py
+
+      - name: Package Windows ZIP
+        shell: pwsh
+        run: |
+          if (Test-Path net_rules.json) { Copy-Item net_rules.json dist/ }
+          Compress-Archive -Path dist/* -DestinationPath NetLimiterPro-Windows-EXE.zip -Force
+
+      - name: Upload Windows ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: NetLimiterPro-Windows-EXE
+          path: NetLimiterPro-Windows-EXE.zip
