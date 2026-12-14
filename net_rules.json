@@ -1,0 +1,11 @@
+{
+    "app_rules": {},
+    "quota": {
+        "enabled": false,
+        "limit_gb": 10.0,
+        "used_bytes": 0,
+        "throttle_kbps": 64.0,
+        "warned_85": false,
+        "manual_panic_mode": false
+    }
+}
